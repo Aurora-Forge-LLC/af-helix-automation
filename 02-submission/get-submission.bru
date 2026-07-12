@@ -1,0 +1,30 @@
+meta {
+  name: Get submission
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrlAts}}/api/v1/submissions/{{submissionId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq INTERVIEW_INVITED
+  res.body.invitationUndeliverable: eq false
+}
+
+docs {
+  # Get submission detail (ATS-SUB read model)
+
+  `GET /api/v1/submissions/{id}` — the operator read model: stage, history,
+  interview outcome, the notification dispatch trail (`notificationDispatches`),
+  and the `invitationUndeliverable` delivery-health flag. Right after send-to-
+  interview the stage is INTERVIEW_INVITED and the invitation is not (yet) flagged.
+}

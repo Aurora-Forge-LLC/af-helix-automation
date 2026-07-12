@@ -1,0 +1,50 @@
+meta {
+  name: Create submission
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrlAts}}/api/v1/submissions
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "jobOrderId": "{{jobOrderId}}",
+    "candidateEmail": "{{candidateEmail}}",
+    "candidateName": "QA Candidate"
+  }
+}
+
+script:pre-request {
+  // Unique candidate per run so we never trip the duplicate-active-submission guard.
+  bru.setVar("candidateEmail", "cand+" + Date.now() + "@" + bru.getEnvVar("candidateEmailDomain"));
+}
+
+vars:post-response {
+  submissionId: res.body.id
+}
+
+assert {
+  res.status: eq 201
+  res.body.id: isDefined
+  res.body.status: eq SHORTLISTED
+}
+
+docs {
+  # Create submission (ATS-SUB-F01)
+
+  `POST /api/v1/submissions` — find-or-create candidate, validate the job order is
+  OPEN, guard against a duplicate active submission, persist at **SHORTLISTED**.
+  No engine call happens here — that's the send-to-interview step.
+}

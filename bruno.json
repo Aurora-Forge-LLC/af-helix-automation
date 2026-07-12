@@ -1,0 +1,10 @@
+{
+  "version": "1",
+  "name": "af-helix-automation",
+  "type": "collection",
+  "ignore": [
+    "node_modules",
+    ".git",
+    "results"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "af-helix-automation",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cross-app end-to-end API automation (Bruno) for the AF-Helix platform.",
+  "scripts": {
+    "test:local": "bru run -r --env local --reporter-junit results/junit.xml --reporter-html results/report.html",
+    "test:dit": "bru run -r --env dit --reporter-junit results/junit.xml --reporter-html results/report.html",
+    "test:sit": "bru run -r --env sit --reporter-junit results/junit.xml --reporter-html results/report.html"
+  },
+  "devDependencies": {
+    "@usebruno/cli": "^1.34.2"
+  }
+}

@@ -1,0 +1,47 @@
+meta {
+  name: Create job order
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrlAts}}/api/v1/job-orders
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "title": "QA E2E Job Order",
+    "employmentType": "CONTRACTOR",
+    "trackCode": "{{trackCode}}",
+    "stack": "JAVA",
+    "domain": "GENERIC",
+    "positionsTotal": 1
+  }
+}
+
+vars:post-response {
+  jobOrderId: res.body.id
+}
+
+assert {
+  res.status: eq 201
+  res.body.id: isDefined
+  res.body.status: eq OPEN
+}
+
+docs {
+  # Create job order (ATS-JOB)
+
+  `POST /api/v1/job-orders` — `trackCode` must reference an **active engine track**
+  in the target env. Lands OPEN, which is the precondition for creating a submission.
+}

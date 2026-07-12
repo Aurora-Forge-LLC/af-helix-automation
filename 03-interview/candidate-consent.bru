@@ -1,0 +1,42 @@
+meta {
+  name: Candidate consent
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrlAts}}/api/v1/candidate/consent
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{candidateCredential}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "sessionId": "{{candidateSessionId}}",
+    "accepted": true
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.accepted: eq true
+  res.body.sessionId: eq {{candidateSessionId}}
+}
+
+docs {
+  # Candidate consent (S1-18)
+
+  `POST /api/v1/candidate/consent` {sessionId, accepted} — bearer = the ATS
+  candidate credential from exchange. On **accept**, the ATS makes the server-side
+  hop to the engine's own `POST /api/v1/candidate/exchange` using the engine's
+  invitation token, which drives the engine session INVITED → STARTED. The
+  engine credential is stored server-side only; the browser never sees it.
+}

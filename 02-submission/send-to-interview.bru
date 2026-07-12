@@ -1,0 +1,61 @@
+meta {
+  name: Send to interview
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrlAts}}/engine/interview/submissions/{{submissionId}}/send-to-interview
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "testMode": true
+  }
+}
+
+vars:post-response {
+  engineSessionId: res.body.engineSessionId
+  candidateLinkToken: res.body.candidateLinkToken
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq INTERVIEW_INVITED
+  res.body.engineSessionId: isDefined
+  res.body.candidateLinkToken: isDefined
+}
+
+tests {
+  test("the response carries the ATS scoped link token, never the engine token", function () {
+    const body = res.getBody();
+    // The candidate link token is the ATS-hosted scoped token; the engine token
+    // (if present) must be a different value.
+    expect(body.candidateLinkToken).to.be.a("string").and.not.empty;
+    if (body.engineToken) {
+      expect(body.candidateLinkToken).to.not.equal(body.engineToken);
+    }
+  });
+}
+
+docs {
+  # Send to interview (ATS-SUB-F03 -> INV-F01)
+
+  `POST /engine/interview/submissions/{id}/send-to-interview` (optional `{testMode}`).
+  Guards SHORTLISTED (else 409), calls the engine synchronously to create the
+  invitation + session, transitions to **INTERVIEW_INVITED**, issues the scoped
+  candidate link, and (same transaction) queues the `notification.requested`
+  outbox row. `testMode:true` keeps this out of real metrics/alerting.
+
+  Captures `candidateLinkToken` (the ATS scoped token) for the 03-interview flow.
+}

@@ -1,0 +1,50 @@
+meta {
+  name: Register
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrlAts}}/api/v1/auth/signup
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "orgName": "{{runOrgName}}",
+    "email": "{{runEmail}}",
+    "password": "{{runPassword}}",
+    "fullName": "QA Automation {{runId}}"
+  }
+}
+
+script:pre-request {
+  // Unique org + user per run so register→login→logout is repeatable and
+  // never collides with a previous run (org name + email are unique-constrained).
+  const runId = Date.now();
+  bru.setVar("runId", String(runId));
+  bru.setVar("runOrgName", "QA Automation Org " + runId);
+  bru.setVar("runEmail", "qa+" + runId + "@" + bru.getEnvVar("candidateEmailDomain"));
+  bru.setVar("runPassword", "P@ssw0rd-" + runId);
+}
+
+assert {
+  res.status: eq 201
+}
+
+docs {
+  # Register (ATS-AUTH)
+
+  `POST /api/v1/auth/signup` — creates a new org + operator via Keycloak (the ATS
+  delegates auth to Keycloak; it stores no passwords itself). Provide `orgName`
+  for a brand-new org, or `orgId` to join an existing one.
+
+  This step mints a fresh org/user per run (see the pre-request script), so the
+  login flow is self-contained and repeatable. For a pre-seeded operator instead,
+  skip this and use the `opEmail`/`opPassword` secret env vars in Login.
+}

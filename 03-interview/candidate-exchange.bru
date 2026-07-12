@@ -1,0 +1,41 @@
+meta {
+  name: Candidate exchange
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrlAts}}/api/v1/candidate/exchange
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "token": "{{candidateLinkToken}}"
+  }
+}
+
+vars:post-response {
+  candidateCredential: res.body.credential
+  candidateSessionId: res.body.sessionId
+}
+
+assert {
+  res.status: eq 200
+  res.body.credential: isDefined
+  res.body.sessionId: isDefined
+}
+
+docs {
+  # Candidate exchange (ATS-AUTH-F04 / S1-18)
+
+  `POST /api/v1/candidate/exchange` {token} — **ATS-only, no JWT**: validates the
+  emailed scoped link (single-use, rate-limited), mints the ATS candidate bearer,
+  and does **not** call the engine. Consumes `candidateLinkToken` from the
+  send-to-interview step.
+}

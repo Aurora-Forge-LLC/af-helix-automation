@@ -1,0 +1,59 @@
+name: e2e
+
+# Runs the cross-app Bruno suite against a deployed environment and publishes results.
+# Triggers:
+#   - manual (choose the environment)
+#   - nightly (full suite against DIT)
+#   - repository_dispatch: fire this from an app's deploy pipeline as a post-deploy smoke
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [local, dit, sit]
+        default: dit
+  schedule:
+    - cron: "0 2 * * *"   # 02:00 UTC nightly
+  repository_dispatch:
+    types: [post-deploy]
+
+jobs:
+  bruno:
+    runs-on: ubuntu-latest
+    env:
+      HELIX_ENV: ${{ github.event.inputs.environment || 'dit' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Run Bruno E2E
+        env:
+          OP_EMAIL: ${{ secrets.QA_OPERATOR_EMAIL }}
+          OP_PASSWORD: ${{ secrets.QA_OPERATOR_PASSWORD }}
+        run: |
+          npx bru run -r \
+            --env "$HELIX_ENV" \
+            --env-var opEmail="$OP_EMAIL" \
+            --env-var opPassword="$OP_PASSWORD" \
+            --reporter-junit results/junit.xml \
+            --reporter-html results/report.html
+
+      - name: Publish JUnit results
+        if: always()
+        uses: mikepenz/action-junit-report@v4
+        with:
+          report_paths: results/junit.xml
+
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bruno-e2e-report-${{ env.HELIX_ENV }}
+          path: results/
