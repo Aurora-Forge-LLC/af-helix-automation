@@ -17,7 +17,7 @@ auth:bearer {
 assert {
   res.status: eq 200
   res.body.status: eq INTERVIEW_INVITED
-  res.body.invitationUndeliverable: eq false
+  res.body.invitationUndeliverable: isDefined
 }
 
 docs {
@@ -25,6 +25,13 @@ docs {
 
   `GET /api/v1/submissions/{id}` — the operator read model: stage, history,
   interview outcome, the notification dispatch trail (`notificationDispatches`),
-  and the `invitationUndeliverable` delivery-health flag. Right after send-to-
-  interview the stage is INTERVIEW_INVITED and the invitation is not (yet) flagged.
+  and the `invitationUndeliverable` delivery-health flag.
+
+  This request is deliberately re-invoked by `poll-dispatch-audit` inside its
+  eventual-consistency poll loop, so its `assert` block must only check things
+  that are stable across every poll: HTTP 200 and the INTERVIEW_INVITED stage.
+  It does NOT assert a value for `invitationUndeliverable` — that flag is driven
+  by the async notification outcome, and in an env with no real mail transport
+  (e.g. bare local) a legitimate delivery FAILED/BOUNCED flips it to true. The
+  actual dispatch-outcome assertion lives in `poll-dispatch-audit`.
 }
