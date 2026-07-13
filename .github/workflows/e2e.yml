@@ -1,30 +1,54 @@
 name: e2e
 
-# Runs the cross-app Bruno suite against a deployed environment and publishes results.
-# Triggers:
-#   - manual (choose the environment)
-#   - nightly (full suite against DIT)
-#   - repository_dispatch: fire this from an app's deploy pipeline as a post-deploy smoke
+# Cross-app Bruno E2E suite against a deployed environment, with results published.
+# Env mapping mirrors the platform deploy model:
+#   push to develop     -> DIT   (integration env)
+#   GitHub release      -> SIT   (promoted)
+#   manual / nightly    -> DIT (or the chosen env)
+#   post-deploy dispatch-> env from the caller's payload (default DIT)
 on:
+  push:
+    branches: [develop]
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       environment:
         description: Target environment
         type: choice
-        options: [local, dit, sit]
+        options: [dit, sit, local]
         default: dit
   schedule:
-    - cron: "0 2 * * *"   # 02:00 UTC nightly
+    - cron: "0 2 * * *"   # 02:00 UTC nightly (DIT)
   repository_dispatch:
     types: [post-deploy]
 
 jobs:
   bruno:
-    runs-on: ubuntu-latest
-    env:
-      HELIX_ENV: ${{ github.event.inputs.environment || 'dit' }}
+    name: Bruno E2E
+    # self-hosted: the DIT/SIT base URLs are internal (*.helix.internal), which
+    # GitHub-hosted runners cannot reach.
+    runs-on: self-hosted
+
     steps:
       - uses: actions/checkout@v4
+
+      # -- Resolve the target env from the trigger ---------------------------
+      - name: Resolve environment
+        id: env
+        run: |
+          case "${{ github.event_name }}" in
+            release)
+              NAME="sit" ;;                                   # a release -> SIT
+            workflow_dispatch)
+              NAME="${{ github.event.inputs.environment }}" ;;
+            repository_dispatch)
+              NAME="${{ github.event.client_payload.environment }}"; NAME="${NAME:-dit}" ;;
+            *)
+              NAME="dit" ;;                                   # push develop, schedule
+          esac
+          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+          echo "Target environment: ${NAME}"
 
       - uses: actions/setup-node@v4
         with:
@@ -33,8 +57,9 @@ jobs:
 
       - run: npm ci
 
-      - name: Run Bruno E2E
+      - name: Run Bruno E2E (${{ steps.env.outputs.name }})
         env:
+          HELIX_ENV: ${{ steps.env.outputs.name }}
           OP_EMAIL: ${{ secrets.QA_OPERATOR_EMAIL }}
           OP_PASSWORD: ${{ secrets.QA_OPERATOR_PASSWORD }}
         run: |
@@ -50,10 +75,17 @@ jobs:
         uses: mikepenz/action-junit-report@v4
         with:
           report_paths: results/junit.xml
+          check_name: bruno-e2e (${{ steps.env.outputs.name }})
 
       - name: Upload HTML report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: bruno-e2e-report-${{ env.HELIX_ENV }}
+          name: bruno-e2e-report-${{ steps.env.outputs.name }}
           path: results/
+
+      # -- TODO: push JUnit to the results portal (per env) ------------------
+      # Once the reports portal is stood up in af-infra-gitops, add a step here
+      # to import results/junit.xml into it, tagged with the env, e.g.:
+      #   ReportPortal:  POST /api/v1/af-helix-${{ steps.env.outputs.name }}/launch/import
+      #   (zip results/junit.xml; attributes env=${{ steps.env.outputs.name }}, commit=${{ github.sha }})
