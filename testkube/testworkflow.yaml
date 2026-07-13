@@ -1,14 +1,15 @@
 # Testkube TestWorkflow — runs the Bruno suite in-cluster so every run shows up in
 # the Testkube dashboard (the "web portal of all test runs").
 #
-# Apply via GitOps (af-infra-gitops) alongside the platform. Trigger it manually,
-# on a schedule (Testkube TestTrigger), or from a deploy hook. Adjust the apiVersion
-# / field names to your installed Testkube version if needed.
+# Runs against the shared Testkube instance in af-tooling (see the testkube-appset
+# ApplicationSet in af-devops-platform). Trigger it manually, on a schedule
+# (Testkube TestTrigger), or from a deploy hook. Adjust the apiVersion / field
+# names to your installed Testkube version if needed.
 apiVersion: testworkflows.testkube.io/v1
 kind: TestWorkflow
 metadata:
   name: helix-e2e
-  namespace: testkube
+  namespace: af-tooling
   labels:
     app: af-helix
     suite: e2e
@@ -26,7 +27,7 @@ spec:
     # QA operator creds come from a cluster secret, never the manifest.
     env:
       - name: HELIX_ENV
-        value: dit
+        value: sit
       - name: OP_EMAIL
         valueFrom:
           secretKeyRef: { name: helix-e2e-secrets, key: opEmail }
